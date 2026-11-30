@@ -79,6 +79,16 @@ public sealed class Plugin : Plugin<Config>
         base.OnEnabled();
     }
 
+    public ExportOptions CreateExportOptions() => new()
+    {
+        UpdatePlayerProfiles = Config.UpdatePlayerProfiles,
+        UpdateServerStatus = Config.UpdateServerStatus,
+        ExportLatestRoundJson = Config.ExportLatestRoundJson,
+        DiscordWebhookUrl = Config.DiscordWebhookUrl,
+        AutoGitSync = Config.AutoGitSync,
+        GitPushTarget = Config.GitPushTarget
+    };
+
     public override void OnDisabled()
     {
         if (Handlers != null)

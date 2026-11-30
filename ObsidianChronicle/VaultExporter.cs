@@ -372,6 +372,16 @@ public static class VaultFormatting
     }
 }
 
+public sealed class ExportOptions
+{
+    public bool UpdatePlayerProfiles { get; set; } = true;
+    public bool UpdateServerStatus { get; set; } = true;
+    public bool ExportLatestRoundJson { get; set; } = true;
+    public string DiscordWebhookUrl { get; set; }
+    public bool AutoGitSync { get; set; }
+    public string GitPushTarget { get; set; }
+}
+
 public sealed class VaultExporter : IDisposable
 {
     private static readonly UTF8Encoding Utf8NoBom = new(false);
@@ -407,10 +417,10 @@ public sealed class VaultExporter : IDisposable
 
     public void EnqueueRoundExport(
         RoundSnapshot snapshot,
-        bool updatePlayerProfiles,
-        bool updateServerStatus,
+        ExportOptions options,
         Action<string> onCompleted = null,
-        Action<Exception> onError = null)
+        Action<Exception> onError = null,
+        Action<string> onSyncWarning = null)
     {
         if (snapshot == null || _queue.IsAddingCompleted)
             return;
@@ -419,7 +429,7 @@ public sealed class VaultExporter : IDisposable
         {
             try
             {
-                string path = ExportRound(snapshot, updatePlayerProfiles, updateServerStatus);
+                string path = ExportRound(snapshot, options, onSyncWarning);
                 onCompleted?.Invoke(path);
             }
             catch (Exception ex)
@@ -434,7 +444,12 @@ public sealed class VaultExporter : IDisposable
         string category,
         string actor,
         string message,
-        Action<Exception> onError = null)
+        string serverName,
+        string moderationWebhookUrl,
+        bool autoGitSync,
+        string gitPushTarget,
+        Action<Exception> onError = null,
+        Action<string> onSyncWarning = null)
     {
         if (_queue.IsAddingCompleted)
             return;
@@ -444,6 +459,25 @@ public sealed class VaultExporter : IDisposable
             try
             {
                 AppendModerationEntry(timestamp, category, actor, message);
+
+                if (!string.IsNullOrWhiteSpace(moderationWebhookUrl))
+                {
+                    try
+                    {
+                        string payload = SyncServices.BuildModerationWebhookPayload(timestamp, category, actor, message, serverName);
+                        SyncServices.PostWebhook(moderationWebhookUrl, payload);
+                    }
+                    catch (Exception ex)
+                    {
+                        onSyncWarning?.Invoke($"Moderation webhook failed: {ex.Message}");
+                    }
+                }
+
+                if (autoGitSync)
+                {
+                    if (!SyncServices.TrySyncGitVault(VaultPath, gitPushTarget, $"chore(mod): {category} by {actor}", out string gitRes))
+                        onSyncWarning?.Invoke(gitRes);
+                }
             }
             catch (Exception ex)
             {
@@ -469,11 +503,14 @@ public sealed class VaultExporter : IDisposable
         _queue.Dispose();
     }
 
-    public string ExportRound(RoundSnapshot snapshot, bool updatePlayerProfiles, bool updateServerStatus)
+    public string ExportRound(RoundSnapshot snapshot, ExportOptions options = null, Action<string> onSyncWarning = null)
     {
         if (snapshot == null)
             return null;
 
+        options ??= new ExportOptions();
+
+        string roundPath;
         lock (_writeLock)
         {
             string roundsDir = Path.Combine(VaultPath, "04-Rounds");
@@ -482,7 +519,7 @@ public sealed class VaultExporter : IDisposable
             string roundFileName = ResolveUniqueRoundId(roundsDir, snapshot.RoundId);
             snapshot.RoundId = roundFileName;
 
-            string roundPath = Path.Combine(roundsDir, roundFileName + ".md");
+            roundPath = Path.Combine(roundsDir, roundFileName + ".md");
             WriteAtomic(roundPath, VaultFormatting.FormatRoundNote(snapshot));
 
             AppendLinkToArchive(
@@ -493,7 +530,7 @@ public sealed class VaultExporter : IDisposable
             List<PlayerCareerProfile> updatedProfiles = Players.ApplyRound(snapshot);
             Players.Save(PlayersStorePath);
 
-            if (updatePlayerProfiles)
+            if (options.UpdatePlayerProfiles)
             {
                 string playersDir = Path.Combine(VaultPath, "05-Players");
                 Directory.CreateDirectory(playersDir);
@@ -506,7 +543,7 @@ public sealed class VaultExporter : IDisposable
                 RebuildPlayerIndex(Path.Combine(playersDir, "Player-Profiles.md"), Players.GetAllOrdered());
             }
 
-            if (updateServerStatus)
+            if (options.UpdateServerStatus)
             {
                 int roundCount = Directory.GetFiles(roundsDir, "Round-*.md").Length;
                 WriteAtomic(
@@ -514,8 +551,33 @@ public sealed class VaultExporter : IDisposable
                     VaultFormatting.FormatServerStatus(snapshot.ServerName, roundCount, Players.Count, snapshot, snapshot.EndedAt));
             }
 
-            return roundPath;
+            if (options.ExportLatestRoundJson)
+            {
+                WriteAtomic(
+                    Path.Combine(VaultPath, "_data", "latest_round.json"),
+                    SyncServices.BuildLatestRoundJson(snapshot));
+            }
         }
+
+        if (!string.IsNullOrWhiteSpace(options.DiscordWebhookUrl))
+        {
+            try
+            {
+                SyncServices.PostWebhook(options.DiscordWebhookUrl, SyncServices.BuildRoundWebhookPayload(snapshot));
+            }
+            catch (Exception ex)
+            {
+                onSyncWarning?.Invoke($"Discord webhook failed: {ex.Message}");
+            }
+        }
+
+        if (options.AutoGitSync)
+        {
+            if (!SyncServices.TrySyncGitVault(VaultPath, options.GitPushTarget, $"chore(round): {snapshot.RoundId}", out string gitRes))
+                onSyncWarning?.Invoke(gitRes);
+        }
+
+        return roundPath;
     }
 
     public string AppendModerationEntry(DateTime timestamp, string category, string actor, string message)

@@ -146,7 +146,12 @@ public sealed class EventHandlers
             "BAN",
             actor,
             $"Banned `{target}` — Reason: {reason}",
-            ex => Log.Error($"Failed to write ban log: {ex}"));
+            Config.ServerName,
+            Config.ModerationWebhookUrl,
+            Config.AutoGitSync,
+            Config.GitPushTarget,
+            ex => Log.Error($"Failed to write ban log: {ex}"),
+            warn => Log.Warn(warn));
     }
 
     public void OnKicked(KickedEventArgs ev)
@@ -158,7 +163,12 @@ public sealed class EventHandlers
             "KICK",
             "Staff",
             $"Kicked `{target}` — Reason: {ev.Reason}",
-            ex => Log.Error($"Failed to write kick log: {ex}"));
+            Config.ServerName,
+            Config.ModerationWebhookUrl,
+            Config.AutoGitSync,
+            Config.GitPushTarget,
+            ex => Log.Error($"Failed to write kick log: {ex}"),
+            warn => Log.Warn(warn));
     }
 
     public void OnRoundEnded(RoundEndedEventArgs ev)
@@ -187,10 +197,10 @@ public sealed class EventHandlers
 
         _plugin.Exporter.EnqueueRoundExport(
             snapshot,
-            Config.UpdatePlayerProfiles,
-            Config.UpdateServerStatus,
+            _plugin.CreateExportOptions(),
             path => Log.Info($"Exported round note: {path}"),
-            ex => Log.Error($"Failed to export round: {ex}"));
+            ex => Log.Error($"Failed to export round: {ex}"),
+            warn => Log.Warn(warn));
     }
 
     private static string ExtractCause(DamageHandlerBase handler) => handler switch

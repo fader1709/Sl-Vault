@@ -12,7 +12,7 @@ public sealed class ObsidianCommand : ICommand
 {
     public string Command => "obsidian";
     public string[] Aliases => new[] { "obs" };
-    public string Description => "Manage ObsidianChronicle exports and player stats (status | export | stats | note | scaffold).";
+    public string Description => "Manage ObsidianChronicle exports and player stats (status | export | stats | note | sync | scaffold).";
 
     public bool Execute(ArraySegment<string> arguments, ICommandSender sender, out string response)
     {
@@ -26,7 +26,7 @@ public sealed class ObsidianCommand : ICommand
         string[] args = arguments.ToArray();
         if (args.Length == 0)
         {
-            response = "Usage: obsidian <status|export|stats <player>|note <text>|scaffold>";
+            response = "Usage: obsidian <status|export|stats <player>|note <text>|sync|scaffold>";
             return false;
         }
 
@@ -35,7 +35,7 @@ public sealed class ObsidianCommand : ICommand
             case "status":
                 response = $"Vault: {plugin.ResolvedVaultPath}\n" +
                            $"Round Players: {plugin.Tracker.PlayerCount} | Kills: {plugin.Tracker.TotalKills} | Escapes: {plugin.Tracker.Escapes} | Generators: {plugin.Tracker.GeneratorsActivated}\n" +
-                           $"Career Profiles Tracked: {plugin.Exporter.Players.Count}";
+                           $"Career Profiles Tracked: {plugin.Exporter.Players.Count} | AutoGitSync: {plugin.Config.AutoGitSync}";
                 return true;
 
             case "export":
@@ -46,12 +46,11 @@ public sealed class ObsidianCommand : ICommand
                     DateTime.Now,
                     markExported: false);
 
-                string path = plugin.Exporter.ExportRound(
-                    snapshot,
-                    plugin.Config.UpdatePlayerProfiles,
-                    plugin.Config.UpdateServerStatus);
-
-                response = $"Round snapshot exported to: {path}";
+                string warning = null;
+                string path = plugin.Exporter.ExportRound(snapshot, plugin.CreateExportOptions(), w => warning = w);
+                response = warning == null
+                    ? $"Round snapshot exported to: {path}"
+                    : $"Round snapshot exported to: {path}\nWarning: {warning}";
                 return true;
             }
 
@@ -90,9 +89,28 @@ public sealed class ObsidianCommand : ICommand
                     ? Player.List.FirstOrDefault(p => p.ReferenceHub == pcs.ReferenceHub)?.Nickname ?? "Console"
                     : "Console";
 
-                string modPath = plugin.Exporter.AppendModerationEntry(DateTime.Now, "NOTE", actor, raw);
-                response = $"Appended note to: {modPath}";
+                DateTime now = DateTime.Now;
+                plugin.Exporter.EnqueueModerationEntry(
+                    now,
+                    "NOTE",
+                    actor,
+                    raw,
+                    plugin.Config.ServerName,
+                    plugin.Config.ModerationWebhookUrl,
+                    plugin.Config.AutoGitSync,
+                    plugin.Config.GitPushTarget,
+                    ex => Log.Error($"Failed to write note: {ex}"),
+                    w => Log.Warn(w));
+
+                response = $"Queued note for 06-Moderation/Moderation-{now:yyyy-MM}.md";
                 return true;
+            }
+
+            case "sync":
+            {
+                bool ok = SyncServices.TrySyncGitVault(plugin.ResolvedVaultPath, plugin.Config.GitPushTarget, "chore(vault): manual sync", out string msg);
+                response = msg;
+                return ok;
             }
 
             case "scaffold":
@@ -101,7 +119,7 @@ public sealed class ObsidianCommand : ICommand
                 return true;
 
             default:
-                response = "Unknown subcommand. Use: status, export, stats, note, scaffold.";
+                response = "Unknown subcommand. Use: status, export, stats, note, sync, scaffold.";
                 return false;
         }
     }

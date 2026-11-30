@@ -47,6 +47,21 @@ public sealed class Config : IConfig
     [Description("Update Server Status.md after each export.")]
     public bool UpdateServerStatus { get; set; } = true;
 
+    [Description("Write _data/latest_round.json after each round export for bots or web panels.")]
+    public bool ExportLatestRoundJson { get; set; } = true;
+
+    [Description("Optional Discord webhook URL for round summaries.")]
+    public string DiscordWebhookUrl { get; set; } = string.Empty;
+
+    [Description("Optional Discord webhook URL for bans, kicks, and obsidian note entries.")]
+    public string ModerationWebhookUrl { get; set; } = string.Empty;
+
+    [Description("Commit and push vault changes automatically when VaultPath is a Git repository.")]
+    public bool AutoGitSync { get; set; } = false;
+
+    [Description("Optional Git push target (e.g. 'origin main'). Leave empty to push to the configured upstream.")]
+    public string GitPushTarget { get; set; } = string.Empty;
+
     [Description("Hash player IDs in exported notes for public vault sharing.")]
     public bool AnonymizeUserIds { get; set; } = false;
 
