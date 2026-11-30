@@ -1,6 +1,6 @@
 # ObsidianChronicle
 
-EXILED 9.15+ plugin for SCP: Secret Laboratory by `fade`. Exports round logs, player career stats, moderation events, JSON snapshots, and optional Discord webhooks into an Obsidian vault.
+EXILED 9.15+ plugin for SCP: Secret Laboratory. Exports round logs, player career stats, moderation events, JSON snapshots, and optional Discord webhooks into an Obsidian vault.
 
 ## What it writes
 
