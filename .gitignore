@@ -1,0 +1,16 @@
+# .NET build artifacts
+bin/
+obj/
+.vs/
+*.user
+*.suo
+*.tmp
+
+# Proprietary server and EXILED assemblies
+ObsidianChronicle/References/*.dll
+
+# Obsidian per-machine workspace state
+ObsidianVault/.obsidian/workspace.json
+ObsidianVault/.obsidian/workspace-mobile.json
+ObsidianVault/.obsidian/plugins/
+ObsidianVault/.trash/
