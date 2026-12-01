@@ -1,6 +1,6 @@
 # ObsidianChronicle
 
-EXILED 9.15+ plugin for SCP: Secret Laboratory. Exports round logs, player career stats, moderation events, JSON snapshots, and optional Discord webhooks into an Obsidian vault.
+EXILED 9.15+ plugin for SCP: Secret Laboratory by `fade`. Exports round logs, player career stats, moderation events, JSON snapshots, and optional Discord webhooks into an Obsidian vault.
 
 ## What it writes
 
@@ -11,6 +11,8 @@ EXILED 9.15+ plugin for SCP: Secret Laboratory. Exports round logs, player caree
 - `Server Status.md` — Latest round pointer and totals (embedded by `Dashboard.md`).
 
 All disk writes, Discord webhooks, and optional Git pushes run on a background worker queue and flush on `OnDisabled()`. If `vault_path` points to an empty folder and `auto_scaffold_vault` is enabled, the plugin creates the folder structure and default reference notes on startup.
+
+Do Not Track (`DoNotTrack`) is respected by default (`respect_do_not_track: true`, CSG 8.3): players with DNT enabled are omitted from round tables, career profiles, JSON exports, and Discord webhooks, and any prior stored profile is deleted when they join with DNT enabled.
 
 ## Install
 
@@ -53,6 +55,7 @@ obsidian_chronicle:
   moderation_webhook_url: ''
   auto_git_sync: false
   git_push_target: ''
+  respect_do_not_track: true
   anonymize_user_ids: false
   max_timeline_entries: 150
   minimum_round_seconds_to_export: 30
