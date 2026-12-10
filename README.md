@@ -1,10 +1,12 @@
 # ObsidianChronicle
 
-EXILED 9.15+ plugin for SCP: Secret Laboratory. Exports round logs, player career stats, moderation events, JSON snapshots, and optional Discord webhooks into an Obsidian vault.
+EXILED 9.15+ plugin for SCP: Secret Laboratory by `fade`. Exports round logs, player career stats, moderation events, JSON snapshots, and optional Discord webhooks into an Obsidian vault.
+
+![Obsidian Graph View](assets/graph-view.png)
 
 ## What it writes
 
-- `04-Rounds/` — Round summary (winner, duration, kills, escapes, generator count, warhead/decontamination state, MVPs, cause breakdown, player K/D table, and timeline).
+- `04-Rounds/` — Round summary (winner, duration, kills, escapes, generator count, peak players, avg/min TPS, warhead/decontamination state, MVPs, cause breakdown, player K/D table, and timeline).
 - `05-Players/` — Per-player career pages updated after each round, backed by `_data/players.tsv`.
 - `06-Moderation/` — Monthly logs for bans, kicks, and manual `obsidian note` entries.
 - `_data/latest_round.json` — Machine-readable snapshot of the latest round for bots or web panels.
@@ -13,6 +15,44 @@ EXILED 9.15+ plugin for SCP: Secret Laboratory. Exports round logs, player caree
 All disk writes, Discord webhooks, and optional Git pushes run on a background worker queue and flush on `OnDisabled()`. If `vault_path` points to an empty folder and `auto_scaffold_vault` is enabled, the plugin creates the folder structure and default reference notes on startup.
 
 Do Not Track (`DoNotTrack`) is respected by default (`respect_do_not_track: true`, CSG 8.3): players with DNT enabled are omitted from round tables, career profiles, JSON exports, and Discord webhooks, and any prior stored profile is deleted when they join with DNT enabled.
+
+<details>
+<summary>Generated Round Note Format (<code>04-Rounds/Round-YYYY-MM-DD_HH-mm.md</code>)</summary>
+
+```markdown
+---
+round_id: "Round-2026-12-10_22-45"
+date: "2026-12-10 22:54"
+server_name: "SCP-SL Community Server"
+duration_seconds: 540
+winner: "FacilityForces"
+total_kills: 18
+scp_kills: 3
+escapes: 2
+generators_activated: 2
+peak_players: 22
+avg_tps: 59.4
+min_tps: 49.1
+warhead_detonated: false
+decontamination_started: true
+tags:
+  - round
+---
+
+## Summary
+| Metric | Value |
+| :--- | :--- |
+| Server | `SCP-SL Community Server` |
+| Winner | `FacilityForces` |
+| Duration | `09:00` (`540s`) |
+| Total Kills | `18` (`3` SCP kills) |
+| Escapes | `2` |
+| [[03-Reference/Items/Generators|Generators Activated]] | `2` |
+| Peak Players | `22` |
+| Server TPS (Avg / Min) | `59.4 / 49.1` |
+```
+
+</details>
 
 ## Install
 
@@ -47,6 +87,7 @@ obsidian_chronicle:
   track_waves: true
   track_warhead: true
   track_generators: true
+  track_performance: true
   track_moderation: true
   update_player_profiles: true
   update_server_status: true
